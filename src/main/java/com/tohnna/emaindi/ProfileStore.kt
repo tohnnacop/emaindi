@@ -219,23 +219,7 @@ object ProfileStore {
      * Firestore only accepts this if the session is still pending and the approver is the signed-in person.
      */
     fun approveWebLogin(sessionId: String, onDone: (WebLoginResult) -> Unit) {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid
-        if (uid == null) {
-            onDone(WebLoginResult.Failed)
-            return
-        }
-        FirebaseFirestore.getInstance().collection("linkSessions").document(sessionId)
-            .update(mapOf("status" to "approved", "approvedBy" to uid))
-            .addOnSuccessListener { onDone(WebLoginResult.Done) }
-            .addOnFailureListener { e ->
-                Log.w("ProfileStore", "could not approve web login", e)
-                val code = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code
-                onDone(
-                    if (code == com.google.firebase.firestore.FirebaseFirestoreException.Code.NOT_FOUND ||
-                        code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED
-                    ) WebLoginResult.Expired else WebLoginResult.Failed
-                )
-            }
+        WebLoginApi.approve(sessionId, onDone)
     }
 
     // ---- Gmail (for chat backup later) ----------------------------------------------------

@@ -216,7 +216,7 @@ object ProfileStore {
 
     /**
      * Approves a website login session. The website then asks our server for a sign-in token for THIS account.
-     * Firestore only accepts this if the session is still pending and the approver is the signed-in person.
+     * The backend verifies the signed-in Firebase user and approves the pending server-side session.
      */
     fun approveWebLogin(sessionId: String, onDone: (WebLoginResult) -> Unit) {
         WebLoginApi.approve(sessionId, onDone)

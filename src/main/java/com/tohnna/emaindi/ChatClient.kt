@@ -56,6 +56,8 @@ object ChatClient {
     private var attempt = 0
     private var foreground = false
     private val watchLists = HashMap<String, Set<String>>()      // screen name -> people it follows
+    private var iceRequestComplete = false
+    private val iceWaiters = mutableListOf<(Boolean) -> Unit>()
 
     // ---- start / stop ---------------------------------------------------------------------------
 
@@ -126,6 +128,21 @@ object ChatClient {
         sendFrame(JSONObject().put("t", "ice"))
         main.removeCallbacks(refreshIce)
         main.postDelayed(refreshIce, 6 * 60 * 60 * 1000L)
+    }
+
+    /** Wait for ICE configuration; fall back to STUN if the server does not reply in time. */
+    fun awaitIceServers(timeoutMs: Long = 4_000L, callback: (Boolean) -> Unit) {
+        main.post {
+            if (iceRequestComplete) {
+                callback(true)
+            } else {
+                val waiter: (Boolean) -> Unit = { callback(it) }
+                iceWaiters += waiter
+                main.postDelayed({
+                    if (iceWaiters.remove(waiter)) callback(false)
+                }, timeoutMs)
+            }
+        }
     }
 
     /** Gives the server this phone's push address, so it can notify you while the app is closed. */
@@ -305,6 +322,7 @@ object ChatClient {
                     allWatched().forEach { sendFrame(JSONObject().put("t", "watch").put("peer", it)) }
                     sendPending()
                     flushGroupFrames()
+                    iceRequestComplete = false
                     requestIce()
                     main.postDelayed({ FileTransfers.retry() }, 1000)     // after the TURN servers have arrived
                     CallManager.onConnected()      // an Answer / Decline that was waiting for the connection
@@ -322,7 +340,15 @@ object ChatClient {
 
                 "signal_fail" -> CallManager.onSignalFailed(json.optString("sid"))
 
-                "ice" -> Rtc.setIceServers(json.optJSONArray("servers"))
+                "ice" -> {
+                    Rtc.setIceServers(json.optJSONArray("servers"))
+                    main.post {
+                        iceRequestComplete = true
+                        val waiting = iceWaiters.toList()
+                        iceWaiters.clear()
+                        waiting.forEach { it(true) }
+                    }
+                }
 
                 "presence" -> {
                     val peer = json.optString("peer")

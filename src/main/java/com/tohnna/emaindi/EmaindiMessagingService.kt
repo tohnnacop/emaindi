@@ -32,7 +32,7 @@ class EmaindiMessagingService : FirebaseMessagingService() {
             "msg" -> {
                 // The app is on screen: the message arrives live, no notification needed.
                 if (ChatClient.isAppVisible()) return
-                val from = data["from"].orEmpty()
+                val from = data["sender_id"].orEmpty()
                 val body = data["body"].orEmpty()
                 if (from.isEmpty()) return
                 runBlocking { Notifier.showMessage(app, from, body, data["id"].orEmpty()) }
@@ -43,7 +43,7 @@ class EmaindiMessagingService : FirebaseMessagingService() {
             }
 
             "call" -> {
-                val from = data["from"].orEmpty()
+                val from = data["sender_id"].orEmpty()
                 val sid = data["sid"].orEmpty()
                 if (from.isEmpty() || sid.isEmpty()) return
                 CallManager.onPushInvite(app, from, sid)

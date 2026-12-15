@@ -33,7 +33,8 @@ class EmaindiMessagingService : FirebaseMessagingService() {
                 // The app is on screen: the message arrives live, no notification needed.
                 if (ChatClient.isAppVisible()) return
                 val from = data["sender_id"].orEmpty()
-                val body = data["body"].orEmpty()
+                // Push payloads intentionally contain no message text; fetch the message over WebSocket.
+                val body = "New message"
                 if (from.isEmpty()) return
                 runBlocking { Notifier.showMessage(app, from, body, data["id"].orEmpty()) }
                 // Do not just announce it: connect now, so the message is saved on this phone and any photo,

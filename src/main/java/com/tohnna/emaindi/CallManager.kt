@@ -224,12 +224,21 @@ object CallManager {
             "call_accept" -> if (phase == CallPhase.Calling) {
                 _ui.value = _ui.value.copy(phase = CallPhase.Connecting)
                 limit(30_000, "Couldn't connect")
-                connect(context).offer { send("call_offer", JSONObject().put("sdp", it)) }
+                ChatClient.awaitIceServers { Rtc.run {
+                    if (id == sid && phase == CallPhase.Connecting && peer == null) {
+                        connect(context).offer { send("call_offer", JSONObject().put("sdp", it)) }
+                    }
+                } }
             }
             "call_offer" -> if (phase == CallPhase.Connecting && peer == null) {
-                connect(context).answer(data.optString("sdp")) {
-                    send("call_answer", JSONObject().put("sdp", it))
-                }
+                val offerSdp = data.optString("sdp")
+                ChatClient.awaitIceServers { Rtc.run {
+                    if (id == sid && phase == CallPhase.Connecting && peer == null) {
+                        connect(context).answer(offerSdp) {
+                            send("call_answer", JSONObject().put("sdp", it))
+                        }
+                    }
+                } }
             }
             "call_answer" -> peer?.setAnswer(data.optString("sdp"))
             "call_ice" -> peer?.addIce(data)
